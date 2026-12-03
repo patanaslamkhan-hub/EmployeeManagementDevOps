@@ -322,9 +322,11 @@
         <h2>Employee Management System</h2>
 
         <nav class="nav-links">
-            <a href="{{ url_for('home') }}">
-                Dashboard
-            </a>
+
+<a href="{{ url_for('hr_dashboard' if g.current_account['role'] == 'hr' else 'home') }}">
+    Dashboard
+</a>
+
 
             <a href="{{ url_for('attendance') }}">
                 Attendance
@@ -386,8 +388,11 @@
 
         </section>
 
-        <!-- Apply Leave Form -->
-        <section class="card">
+
+{% if g.current_account['role'] == 'admin' %}
+<!-- Apply Leave Form -->
+<section class="card">
+
 
             <h2>Apply for Leave</h2>
 
@@ -492,11 +497,14 @@
                     Submit Leave Request
                 </button>
 
+
             </form>
 
         </section>
+        {% endif %}
 
         <!-- Leave Request History -->
+
         <section class="card">
 
             <h2>Leave Request History</h2>

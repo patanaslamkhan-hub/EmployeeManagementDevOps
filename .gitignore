@@ -4,3 +4,35 @@ __pycache__/
 
 .env
 data/*.db
+
+# Local development backups
+*.bak
+app_backup.py
+app_before_*.py
+app_security_draft.txt
+test_*_backup.py
+.local_backups/
+
+# Template backups
+templates/*_backup.html
+templates/*_before_*.html
+
+# Database and sensitive files
+data/
+.env
+.env.*
+!.env.example
+*.db
+*.sqlite
+*.sqlite3
+
+# Generated files
+sample_payslip.pdf
+/gh
+fix_test_sessions.py
+
+# Python environment
+__pycache__/
+.pytest_cache/
+*.pyc
+.venv/

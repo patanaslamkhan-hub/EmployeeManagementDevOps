@@ -24,6 +24,7 @@ def client(tmp_path, monkeypatch):
     with employee_app.app.test_client() as test_client:
         with test_client.session_transaction() as session:
             session["admin_id"] = 1
+            session["session_version"] = 1
 
         yield test_client
 

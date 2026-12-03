@@ -1,0 +1,725 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+
+    <meta charset="UTF-8">
+
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0">
+
+    <title>User Account Management</title>
+
+    <style>
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            font-family: Arial, sans-serif;
+            background: #f1f5f9;
+            color: #1e293b;
+        }
+
+        header {
+            background: #172b4d;
+            color: white;
+            padding: 22px 5%;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 15px;
+        }
+
+        header h2 {
+            margin: 0;
+        }
+
+        .navigation {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .navigation a {
+            color: white;
+            text-decoration: none;
+            font-weight: bold;
+        }
+
+        .container {
+            width: 94%;
+            max-width: 1450px;
+            margin: 30px auto;
+        }
+
+        h1 {
+            margin-bottom: 8px;
+        }
+
+        .subtitle {
+            color: #64748b;
+            margin-bottom: 25px;
+        }
+
+        .stats {
+            display: grid;
+            grid-template-columns:
+                repeat(auto-fit, minmax(140px, 1fr));
+            gap: 16px;
+            margin-bottom: 25px;
+        }
+
+        .stat-card {
+            background: white;
+            padding: 22px;
+            border-radius: 12px;
+            border-left: 4px solid #2563eb;
+            box-shadow: 0 3px 12px #0000000a;
+        }
+
+        .stat-card span {
+            color: #64748b;
+            font-size: 14px;
+        }
+
+        .stat-card h2 {
+            margin: 10px 0 0;
+            font-size: 30px;
+        }
+
+        .panel {
+            background: white;
+            padding: 25px;
+            border-radius: 12px;
+            margin-bottom: 25px;
+            box-shadow: 0 3px 12px #0000000a;
+        }
+
+        .panel h2 {
+            margin-top: 0;
+        }
+
+        .form-grid {
+            display: grid;
+            grid-template-columns:
+                repeat(auto-fit, minmax(220px, 1fr));
+            gap: 18px;
+        }
+
+        label {
+            display: block;
+            font-weight: bold;
+            margin-bottom: 8px;
+        }
+
+        input, select {
+            width: 100%;
+            padding: 11px;
+            border: 1px solid #cbd5e1;
+            border-radius: 7px;
+            font-size: 14px;
+        }
+
+        input:focus, select:focus {
+            outline: 2px solid #93c5fd;
+            border-color: #2563eb;
+        }
+
+        button {
+            border: none;
+            padding: 11px 16px;
+            border-radius: 7px;
+            cursor: pointer;
+            color: white;
+            font-weight: bold;
+        }
+
+        .btn-primary {
+            background: #2563eb;
+        }
+
+        .btn-danger {
+            background: #dc2626;
+        }
+
+        .btn-success {
+            background: #16a34a;
+        }
+
+        .create-btn {
+            margin-top: 20px;
+        }
+
+        .table-wrapper {
+            overflow-x: auto;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        th, td {
+            padding: 15px;
+            border-bottom: 1px solid #e2e8f0;
+            text-align: left;
+            vertical-align: top;
+        }
+
+        th {
+            background: #f8fafc;
+            color: #475569;
+            white-space: nowrap;
+        }
+
+        .badge {
+            display: inline-block;
+            padding: 6px 12px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: bold;
+        }
+
+        .role {
+            background: #dbeafe;
+            color: #1d4ed8;
+        }
+
+        .active {
+            background: #dcfce7;
+            color: #166534;
+        }
+
+        .inactive {
+            background: #fee2e2;
+            color: #991b1b;
+        }
+
+        .account-actions {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            min-width: 210px;
+        }
+
+        .account-actions button {
+            width: 100%;
+        }
+
+        .reset-panel {
+            background: #f8fafc;
+            padding: 12px;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+        }
+
+        .reset-panel summary {
+            color: #2563eb;
+            font-weight: bold;
+            cursor: pointer;
+        }
+
+        .reset-panel input,
+        .reset-panel button {
+            margin-top: 10px;
+        }
+
+        .protected {
+            color: #64748b;
+            font-size: 13px;
+            font-weight: bold;
+        }
+
+        .message {
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 15px;
+        }
+
+        .success {
+            background: #dcfce7;
+            color: #166534;
+        }
+
+        .error {
+            background: #fee2e2;
+            color: #991b1b;
+        }
+
+        .notice {
+            background: #eff6ff;
+            color: #1e40af;
+            padding: 15px;
+            border-radius: 8px;
+            margin-top: 20px;
+            line-height: 1.6;
+        }
+
+        footer {
+            text-align: center;
+            color: #64748b;
+            padding: 25px;
+            font-size: 13px;
+        }
+
+        @media (max-width: 600px) {
+            .panel {
+                padding: 16px;
+            }
+
+            header {
+                padding: 18px;
+            }
+        }
+
+    </style>
+
+</head>
+
+<body>
+
+<header>
+
+    <h2>Employee Management System</h2>
+
+    <div class="navigation">
+
+        <a href="{{ url_for('home') }}">
+            Admin Dashboard
+        </a>
+
+        <form method="POST"
+              action="{{ url_for('logout') }}">
+
+            <input type="hidden"
+                   name="csrf_token"
+                   value="{{ csrf_token() }}">
+
+            <button class="btn-danger">
+                Logout
+            </button>
+
+        </form>
+
+    </div>
+
+</header>
+
+<main class="container">
+
+    <h1>User Account Management</h1>
+
+    <p class="subtitle">
+        Manage HR and employee accounts securely.
+    </p>
+
+    {% with messages =
+        get_flashed_messages(with_categories=true) %}
+
+        {% for category, message in messages %}
+
+            <div class="message {{ category }}">
+                {{ message }}
+            </div>
+
+        {% endfor %}
+
+    {% endwith %}
+
+    <section class="stats">
+
+        <div class="stat-card">
+            <span>Total Accounts</span>
+            <h2>{{ stats.total }}</h2>
+        </div>
+
+        <div class="stat-card">
+            <span>Administrators</span>
+            <h2>{{ stats.admin }}</h2>
+        </div>
+
+        <div class="stat-card">
+            <span>HR Accounts</span>
+            <h2>{{ stats.hr }}</h2>
+        </div>
+
+        <div class="stat-card">
+            <span>Employee Accounts</span>
+            <h2>{{ stats.employee }}</h2>
+        </div>
+
+        <div class="stat-card">
+            <span>Active Accounts</span>
+            <h2>{{ stats.active }}</h2>
+        </div>
+
+        <div class="stat-card">
+            <span>Inactive Accounts</span>
+            <h2>{{ stats.inactive }}</h2>
+        </div>
+
+    </section>
+
+    <section class="panel">
+
+        <h2>Create User Account</h2>
+
+        <form method="POST"
+              action="{{ url_for('create_user_account') }}">
+
+            <input type="hidden"
+                   name="csrf_token"
+                   value="{{ csrf_token() }}">
+
+            <div class="form-grid">
+
+                <div>
+
+                    <label for="username">
+                        Username
+                    </label>
+
+                    <input type="text"
+                           id="username"
+                           name="username"
+                           minlength="3"
+                           maxlength="50"
+                           autocomplete="off"
+                           placeholder="Enter username"
+                           required>
+
+                </div>
+
+                <div>
+
+                    <label for="password">
+                        Password
+                    </label>
+
+                    <input type="password"
+                           id="password"
+                           name="password"
+                           minlength="12"
+                           maxlength="128"
+                           autocomplete="new-password"
+                           placeholder="Minimum 12 characters"
+                           required>
+
+                </div>
+
+                <div>
+
+                    <label for="role">
+                        Account Role
+                    </label>
+
+                    <select id="role"
+                            name="role"
+                            required>
+
+                        <option value="">
+                            Select Role
+                        </option>
+
+                        <option value="hr">
+                            Human Resources
+                        </option>
+
+                        <option value="employee">
+                            Employee
+                        </option>
+
+                    </select>
+
+                </div>
+
+                <div id="employee-field" hidden>
+
+                    <label for="employee_id">
+                        Linked Employee
+                    </label>
+
+                    <select id="employee_id"
+                            name="employee_id"
+                            disabled>
+
+                        <option value="">
+                            Select Employee
+                        </option>
+
+                        {% for employee in available_employees %}
+
+                            <option value="{{ employee.id }}">
+
+                                {{ employee.name }}
+                                - {{ employee.department }}
+
+                            </option>
+
+                        {% endfor %}
+
+                    </select>
+
+                </div>
+
+            </div>
+
+            <button type="submit"
+                    class="btn-primary create-btn">
+
+                Create Account
+
+            </button>
+
+        </form>
+
+        <div class="notice">
+
+            HR accounts can manage employee records,
+            attendance and leave requests.
+
+            Employee accounts can access only their
+            own profile, attendance, leave requests
+            and eligible payslips.
+
+        </div>
+
+    </section>
+
+    <section class="panel">
+
+        <h2>Existing User Accounts</h2>
+
+        <div class="table-wrapper">
+
+            <table>
+
+                <thead>
+
+                    <tr>
+                        <th>ID</th>
+                        <th>Username</th>
+                        <th>Role</th>
+                        <th>Linked Employee</th>
+                        <th>Status</th>
+                        <th>Actions</th>
+                    </tr>
+
+                </thead>
+
+                <tbody>
+
+                    {% for account in accounts %}
+
+                    <tr>
+
+                        <td>{{ account.id }}</td>
+
+                        <td>{{ account.username }}</td>
+
+                        <td>
+
+                            <span class="badge role">
+                                {{ account.role | upper }}
+                            </span>
+
+                        </td>
+
+                        <td>
+                            {{ account.employee_name or 'N/A' }}
+                        </td>
+
+                        <td>
+
+                            {% if account.is_active == 1 %}
+
+                                <span class="badge active">
+                                    Active
+                                </span>
+
+                            {% else %}
+
+                                <span class="badge inactive">
+                                    Inactive
+                                </span>
+
+                            {% endif %}
+
+                        </td>
+
+                        <td>
+
+                            {% if account.role in ['hr', 'employee'] %}
+
+                            <div class="account-actions">
+
+                                <details class="reset-panel">
+
+                                    <summary>
+                                        Reset Password
+                                    </summary>
+
+                                    <form method="POST"
+                                          action="{{ url_for(
+                                              'reset_user_password',
+                                              account_id=account.id
+                                          ) }}">
+
+                                        <input type="hidden"
+                                               name="csrf_token"
+                                               value="{{ csrf_token() }}">
+
+                                        <input type="password"
+                                               name="password"
+                                               placeholder="New password"
+                                               aria-label="New password"
+                                               minlength="12"
+                                               maxlength="128"
+                                               autocomplete="new-password"
+                                               required>
+
+                                        <input type="password"
+                                               name="confirm_password"
+                                               placeholder="Confirm password"
+                                               aria-label="Confirm password"
+                                               minlength="12"
+                                               maxlength="128"
+                                               autocomplete="new-password"
+                                               required>
+
+                                        <button type="submit"
+                                                class="btn-primary">
+
+                                            Reset Password
+
+                                        </button>
+
+                                    </form>
+
+                                </details>
+
+                                <form method="POST"
+                                      action="{{ url_for(
+                                          'update_user_account_status',
+                                          account_id=account.id
+                                      ) }}"
+                                      onsubmit="return confirm(
+                                          'Change this account status?'
+                                      );">
+
+                                    <input type="hidden"
+                                           name="csrf_token"
+                                           value="{{ csrf_token() }}">
+
+                                    {% if account.is_active == 1 %}
+
+                                        <input type="hidden"
+                                               name="status"
+                                               value="0">
+
+                                        <button type="submit"
+                                                class="btn-danger">
+
+                                            Deactivate
+
+                                        </button>
+
+                                    {% else %}
+
+                                        <input type="hidden"
+                                               name="status"
+                                               value="1">
+
+                                        <button type="submit"
+                                                class="btn-success">
+
+                                            Reactivate
+
+                                        </button>
+
+                                    {% endif %}
+
+                                </form>
+
+                            </div>
+
+                            {% else %}
+
+                                <span class="protected">
+                                    Protected Administrator
+                                </span>
+
+                            {% endif %}
+
+                        </td>
+
+                    </tr>
+
+                    {% else %}
+
+                    <tr>
+                        <td colspan="6">
+                            No user accounts found.
+                        </td>
+                    </tr>
+
+                    {% endfor %}
+
+                </tbody>
+
+            </table>
+
+        </div>
+
+    </section>
+
+</main>
+
+<footer>
+    Employee Management DevOps |
+    Secure Account Administration
+</footer>
+
+<script>
+
+    const roleSelect =
+        document.getElementById("role");
+
+    const employeeField =
+        document.getElementById("employee-field");
+
+    const employeeSelect =
+        document.getElementById("employee_id");
+
+    function updateEmployeeField() {
+
+        const isEmployee =
+            roleSelect.value === "employee";
+
+        employeeField.hidden = !isEmployee;
+
+        employeeSelect.required = isEmployee;
+
+        employeeSelect.disabled = !isEmployee;
+
+        if (!isEmployee) {
+            employeeSelect.value = "";
+        }
+
+    }
+
+    roleSelect.addEventListener(
+        "change",
+        updateEmployeeField
+    );
+
+    updateEmployeeField();
+
+</script>
+
+</body>
+</html>
