@@ -137,13 +137,18 @@
         </div>
 
         <div class="actions">
-            <a href="{{ url_for('home') }}" class="btn back-btn">
-                Back to Dashboard
+
+<a href="{{ url_for('hr_employees' if g.current_account['role'] == 'hr' else 'home') }}" class="btn back-btn">
+    {{ 'Back to Employee Management' if g.current_account['role'] == 'hr' else 'Back to Dashboard' }}
+</a>
+
             </a>
 
-            <a href="{{ url_for('edit_employee', employee_id=employee['id']) }}" class="btn edit-btn"></a>
-                Edit Employee
-            </a>
+
+<a href="{{ url_for('edit_employee', employee_id=employee['id']) }}" class="btn edit-btn">
+    Edit Employee
+</a>
+
         </div>
     </div>
 </body>

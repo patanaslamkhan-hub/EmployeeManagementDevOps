@@ -10,10 +10,12 @@ from payroll import calculate_salary
 from payslip import generate_payslip_pdf
 
 from dotenv import load_dotenv
+
 from flask import (
     Flask, render_template, request, redirect,
-    url_for, session, flash, Response, send_file
+    url_for, session, flash, Response, send_file, g
 )
+
 from flask_wtf.csrf import CSRFProtect
 from werkzeug.security import generate_password_hash, check_password_hash
 from werkzeug.middleware.proxy_fix import ProxyFix
@@ -285,6 +287,53 @@ def init_db():
             )
         """)
 
+        # RBAC migration for existing SQLite accounts
+        admin_columns = {
+            row["name"]
+            for row in conn.execute(
+                "PRAGMA table_info(admins)"
+            ).fetchall()
+        }
+
+        if "role" not in admin_columns:
+            conn.execute("""
+                ALTER TABLE admins
+                ADD COLUMN role TEXT NOT NULL DEFAULT 'admin'
+                CHECK (role IN ('admin', 'hr', 'employee'))
+            """)
+
+        if "employee_id" not in admin_columns:
+            conn.execute("""
+                ALTER TABLE admins
+                ADD COLUMN employee_id INTEGER
+                REFERENCES employees(id) ON DELETE CASCADE
+            """)
+
+        # Account activation migration for SQLite
+        if "is_active" not in admin_columns:
+            conn.execute("""
+                ALTER TABLE admins
+                ADD COLUMN is_active INTEGER NOT NULL DEFAULT 1
+                CHECK (is_active IN (0, 1))
+            """)
+
+
+        conn.execute("""
+            CREATE UNIQUE INDEX IF NOT EXISTS
+            idx_admins_employee_id
+            ON admins(employee_id)
+        """)
+
+        # Session version migration for SQLite
+        if "session_version" not in admin_columns:
+            conn.execute("""
+                ALTER TABLE admins
+                ADD COLUMN session_version INTEGER
+                NOT NULL DEFAULT 1
+                CHECK (session_version >= 1)
+            """)
+
+
         # Check existing employee columns
         existing_columns = {
             row["name"]
@@ -292,6 +341,7 @@ def init_db():
                 "PRAGMA table_info(employees)"
             ).fetchall()
         }
+
 
         # Add missing employee columns
         new_columns = {
@@ -448,6 +498,44 @@ def init_postgres_db():
                 f"ALTER TABLE employees ADD COLUMN IF NOT EXISTS {column} TEXT"
             )
 
+        # RBAC migration for existing PostgreSQL accounts
+        conn.execute("""
+            ALTER TABLE admins
+            ADD COLUMN IF NOT EXISTS role TEXT NOT NULL
+            DEFAULT 'admin'
+            CHECK (role IN ('admin', 'hr', 'employee'))
+        """)
+
+        conn.execute("""
+            ALTER TABLE admins
+            ADD COLUMN IF NOT EXISTS employee_id BIGINT
+            REFERENCES employees(id) ON DELETE CASCADE
+        """)
+
+        # Account activation migration for PostgreSQL
+        conn.execute("""
+            ALTER TABLE admins
+            ADD COLUMN IF NOT EXISTS is_active INTEGER
+            NOT NULL DEFAULT 1
+            CHECK (is_active IN (0, 1))
+        """)
+
+
+        conn.execute("""
+            CREATE UNIQUE INDEX IF NOT EXISTS
+            idx_admins_employee_id
+            ON admins(employee_id)
+        """)
+
+        # Session version migration for PostgreSQL
+        conn.execute("""
+            ALTER TABLE admins
+            ADD COLUMN IF NOT EXISTS session_version
+            INTEGER NOT NULL DEFAULT 1
+            CHECK (session_version >= 1)
+        """)
+
+
         # Insert admin if missing
         conn.execute(
             """
@@ -489,15 +577,119 @@ def init_postgres_db():
 # ADMIN AUTHENTICATION
 # ============================================================
 
+
+
+
+
+def roles_required(*allowed_roles):
+    def decorator(view_function):
+        @wraps(view_function)
+        def decorated_function(*args, **kwargs):
+
+            account_id = session.get("admin_id")
+
+            if account_id is None:
+                return redirect(url_for("login"))
+
+            conn = get_db_connection()
+
+            try:
+                account = conn.execute(
+                    """
+                    SELECT id, username, role,
+                           employee_id, is_active,
+                           session_version
+                    FROM admins
+                    WHERE id = ?
+                    """,
+                    (account_id,)
+                ).fetchone()
+
+            finally:
+                conn.close()
+
+            if (
+                account is None
+                or account["is_active"] != 1
+                or session.get("session_version")
+                != account["session_version"]
+            ):
+                session.clear()
+                return redirect(url_for("login"))
+
+            if account["role"] not in allowed_roles:
+                return "Access denied. Insufficient permissions.", 403
+
+            g.current_account = account
+
+            return view_function(*args, **kwargs)
+
+        return decorated_function
+
+    return decorator
+
+
+
 def admin_required(view_function):
+    return roles_required("admin")(view_function)
+
+def employee_required(view_function):
+    @roles_required("employee")
     @wraps(view_function)
     def decorated_function(*args, **kwargs):
-        if "admin_id" not in session:
-            return redirect(url_for("login"))
+        account = g.current_account
+
+        if account["employee_id"] is None:
+            return "Access denied. No linked employee record.", 403
+
+        conn = get_db_connection()
+
+        try:
+            employee = conn.execute(
+                """
+                SELECT id, name, department,
+                       designation, email, phone
+                FROM employees
+                WHERE id = ?
+                """,
+                (account["employee_id"],)
+            ).fetchone()
+
+        finally:
+            conn.close()
+
+        if employee is None:
+            return "Access denied. No linked employee record.", 403
+
+        g.current_employee = employee
 
         return view_function(*args, **kwargs)
 
     return decorated_function
+
+
+
+
+def redirect_to_role_dashboard(role):
+    dashboards = {
+        "admin": "home",
+        "hr": "hr_dashboard",
+        "employee": "employee_dashboard"
+    }
+
+    endpoint = dashboards.get(role)
+
+    if endpoint is None:
+        session.clear()
+        return redirect(url_for("login"))
+
+    return redirect(url_for(endpoint))
+
+def employee_management_endpoint():
+    if g.current_account["role"] == "hr":
+        return "hr_employees"
+
+    return "home"
 
 
 
@@ -521,14 +713,48 @@ def login_username_key():
     methods=["POST"]
 )
 
+
+
 def login():
 
     if "admin_id" in session:
-        return redirect(url_for("home"))
+
+        conn = get_db_connection()
+
+        try:
+            account = conn.execute(
+                """
+                SELECT role, is_active, session_version
+                FROM admins
+                WHERE id = ?
+                """,
+                (session["admin_id"],)
+            ).fetchone()
+
+        finally:
+            conn.close()
+
+        if (
+            account is not None
+            and account["is_active"] == 1
+            and session.get("session_version")
+            == account["session_version"]
+        ):
+            return redirect_to_role_dashboard(
+                account["role"]
+            )
+
+        session.clear()
 
     if request.method == "POST":
-        username = request.form.get("username", "").strip()
-        password = request.form.get("password", "")
+
+        username = request.form.get(
+            "username", ""
+        ).strip()
+
+        password = request.form.get(
+            "password", ""
+        )
 
         conn = get_db_connection()
 
@@ -537,26 +763,45 @@ def login():
                 "SELECT * FROM admins WHERE username = ?",
                 (username,)
             ).fetchone()
+
         finally:
             conn.close()
 
-        if admin and check_password_hash(
-            admin["password_hash"], password
+        if (
+            admin
+            and check_password_hash(
+                admin["password_hash"], password
+            )
+            and admin["is_active"] == 1
         ):
             session.clear()
+
             session["admin_id"] = admin["id"]
             session["admin_username"] = admin["username"]
-            session["last_activity"] = datetime.now(timezone.utc).isoformat()
+            session["role"] = admin["role"]
+            session["employee_id"] = admin["employee_id"]
+            session["session_version"] = admin["session_version"]
 
-            return redirect(url_for("home"))
+            session["last_activity"] = (
+                datetime.now(timezone.utc).isoformat()
+            )
 
-        flash("Invalid username or password.", "error")
+            return redirect_to_role_dashboard(
+                admin["role"]
+            )
+
+        flash(
+            "Invalid username or password.",
+            "error"
+        )
 
     return render_template("login.html")
 
 
+
+
 @app.route("/logout", methods=["POST"])
-@admin_required
+@roles_required("admin", "hr", "employee")
 def logout():
     session.clear()
     flash("You have been logged out.", "success")
@@ -564,9 +809,316 @@ def logout():
     return redirect(url_for("login"))
 
 
+
 # ============================================================
 # EMPLOYEE DASHBOARD
 # ============================================================
+
+# ============================================================
+# HR DASHBOARD
+# ============================================================
+
+@app.route("/hr/dashboard")
+@roles_required("hr")
+def hr_dashboard():
+    return render_template(
+        "hr_dashboard.html",
+        username=session.get("admin_username")
+    )
+
+
+
+# ============================================================
+# HR EMPLOYEE MANAGEMENT
+# ============================================================
+
+@app.route("/hr/employees")
+@roles_required("hr")
+def hr_employees():
+    conn = get_db_connection()
+
+    try:
+        employees = conn.execute(
+            """
+            SELECT id, name, department,
+                   email, phone, designation
+            FROM employees
+            ORDER BY id
+            """
+        ).fetchall()
+    finally:
+        conn.close()
+
+    return render_template(
+        "hr_employees.html",
+        employees=employees
+    )
+
+
+
+
+
+# ============================================================
+# EMPLOYEE SELF-SERVICE DASHBOARD
+# ============================================================
+
+
+@app.route("/employee/dashboard")
+@employee_required
+def employee_dashboard():
+    employee = g.current_employee
+
+    return render_template(
+        "employee_dashboard.html",
+        username=employee["name"],
+        employee=employee
+    )
+
+
+# ============================================================
+# EMPLOYEE SELF-SERVICE - MY PROFILE
+# ============================================================
+
+@app.route("/employee/profile")
+@employee_required
+def employee_my_profile():
+    employee = g.current_employee
+
+    return render_template(
+        "employee_my_profile.html",
+        employee=employee
+    )
+
+# ============================================================
+# EMPLOYEE SELF-SERVICE - MY ATTENDANCE
+# ============================================================
+
+@app.route("/employee/attendance", methods=["GET"])
+@employee_required
+def employee_my_attendance():
+
+    employee = g.current_employee
+
+    current_month = date.today().strftime("%Y-%m")
+
+    selected_month = request.args.get(
+        "month", current_month
+    ).strip()
+
+    try:
+        month_start = date.fromisoformat(
+            selected_month + "-01"
+        )
+
+        if month_start.strftime("%Y-%m") != selected_month:
+            raise ValueError("Invalid month")
+
+        if month_start.month == 12:
+            next_month = date(
+                month_start.year + 1, 1, 1
+            )
+        else:
+            next_month = date(
+                month_start.year,
+                month_start.month + 1,
+                1
+            )
+
+    except (ValueError, OverflowError):
+        flash("Invalid attendance month.", "error")
+        return redirect(
+            url_for("employee_my_attendance")
+        )
+
+    conn = get_db_connection()
+
+    try:
+        attendance_records = conn.execute(
+            """
+            SELECT
+                attendance_date,
+                status,
+                remarks
+            FROM attendance
+            WHERE employee_id = ?
+                AND attendance_date >= ?
+                AND attendance_date < ?
+            ORDER BY attendance_date DESC
+            """,
+            (
+                employee["id"],
+                month_start.isoformat(),
+                next_month.isoformat()
+            )
+        ).fetchall()
+
+    finally:
+        conn.close()
+
+    stats = {
+        "total": len(attendance_records),
+
+        "present": sum(
+            row["status"] == "Present"
+            for row in attendance_records
+        ),
+
+        "absent": sum(
+            row["status"] == "Absent"
+            for row in attendance_records
+        ),
+
+        "leave": sum(
+            row["status"] == "Leave"
+            for row in attendance_records
+        )
+    }
+
+    return render_template(
+        "employee_my_attendance.html",
+        employee=employee,
+        attendance_records=attendance_records,
+        selected_month=selected_month,
+        stats=stats
+    )
+
+# ============================================================
+# EMPLOYEE SELF-SERVICE LEAVE REQUESTS
+# ============================================================
+
+@app.route("/employee/leaves", methods=["GET"])
+@employee_required
+def employee_my_leaves():
+
+    employee = g.current_employee
+
+    conn = get_db_connection()
+
+    try:
+        leave_requests = conn.execute(
+            """
+            SELECT
+                id,
+                leave_type,
+                start_date,
+                end_date,
+                reason,
+                status,
+                created_at
+            FROM leave_requests
+            WHERE employee_id = ?
+            ORDER BY created_at DESC, id DESC
+            """,
+            (employee["id"],)
+        ).fetchall()
+
+    finally:
+        conn.close()
+
+    stats = {
+        "total": len(leave_requests),
+
+        "pending": sum(
+            row["status"] == "Pending"
+            for row in leave_requests
+        ),
+
+        "approved": sum(
+            row["status"] == "Approved"
+            for row in leave_requests
+        ),
+
+        "rejected": sum(
+            row["status"] == "Rejected"
+            for row in leave_requests
+        )
+    }
+
+    return render_template(
+        "employee_my_leaves.html",
+        employee=employee,
+        leave_requests=leave_requests,
+        stats=stats
+    )
+
+
+@app.route("/employee/leaves/apply", methods=["POST"])
+@employee_required
+def employee_apply_leave():
+
+    employee = g.current_employee
+
+    leave_type = request.form.get("leave_type", "").strip()
+    start_date_text = request.form.get("start_date", "").strip()
+    end_date_text = request.form.get("end_date", "").strip()
+    reason = request.form.get("reason", "").strip()
+
+    try:
+        start = date.fromisoformat(start_date_text)
+        end = date.fromisoformat(end_date_text)
+
+    except ValueError:
+        flash("Invalid leave dates.", "error")
+        return redirect(url_for("employee_my_leaves"))
+
+    if leave_type not in {"Sick", "Casual", "Earned"}:
+        flash("Please select a valid leave type.", "error")
+        return redirect(url_for("employee_my_leaves"))
+
+    if end < start:
+        flash("End date cannot be before start date.", "error")
+        return redirect(url_for("employee_my_leaves"))
+
+    if not reason:
+        flash("Please provide a reason for leave.", "error")
+        return redirect(url_for("employee_my_leaves"))
+
+    if len(reason) > 500:
+        flash("Reason must be 500 characters or fewer.", "error")
+        return redirect(url_for("employee_my_leaves"))
+
+    conn = get_db_connection()
+
+    try:
+        conn.execute(
+            """
+            INSERT INTO leave_requests
+            (
+                employee_id,
+                leave_type,
+                start_date,
+                end_date,
+                reason,
+                status
+            )
+            VALUES (?, ?, ?, ?, ?, ?)
+            """,
+            (
+                employee["id"],
+                leave_type,
+                start.isoformat(),
+                end.isoformat(),
+                reason,
+                "Pending"
+            )
+        )
+
+        conn.commit()
+
+    except Exception:
+        conn.rollback()
+        raise
+
+    finally:
+        conn.close()
+
+    flash("Leave request submitted successfully.", "success")
+
+    return redirect(url_for("employee_my_leaves"))
+
+
+
+
 
 @app.route("/")
 @admin_required
@@ -591,9 +1143,11 @@ def home():
 # ADD EMPLOYEE
 # ============================================================
 
+
 @app.route("/add", methods=["POST"])
-@admin_required
+@roles_required("admin", "hr")
 def add_employee():
+
     name = request.form.get("name", "").strip()
     department = request.form.get("department", "").strip()
     email = request.form.get("email", "").strip()
@@ -626,16 +1180,20 @@ def add_employee():
 
         flash("Employee added successfully.", "success")
 
-    return redirect(url_for("home"))
+
+    return redirect(url_for(employee_management_endpoint()))
+
 
 
 # ============================================================
 # EDIT EMPLOYEE
 # ============================================================
 
+
 @app.route("/edit/<int:employee_id>", methods=["GET", "POST"])
-@admin_required
+@roles_required("admin", "hr")
 def edit_employee(employee_id):
+
     conn = get_db_connection()
 
     try:
@@ -674,9 +1232,11 @@ def edit_employee(employee_id):
 
                 conn.commit()
 
+
                 flash("Employee updated successfully.", "success")
 
-                return redirect(url_for("home"))
+                return redirect(url_for(employee_management_endpoint()))
+
 
     finally:
         conn.close()
@@ -688,9 +1248,11 @@ def edit_employee(employee_id):
 # EMPLOYEE PROFILE
 # ============================================================
 
+
 @app.route("/employee/<int:employee_id>")
-@admin_required
+@roles_required("admin", "hr")
 def employee_profile(employee_id):
+
     conn = get_db_connection()
 
     try:
@@ -787,9 +1349,11 @@ def delete_employee(employee_id):
 # EMPLOYEE ATTENDANCE ROUTES
 # ============================================================
 
+
 @app.route("/attendance", methods=["GET"])
-@admin_required
+@roles_required("admin", "hr")
 def attendance():
+
     selected_date = request.args.get(
         "date", date.today().isoformat()
     ).strip()
@@ -844,9 +1408,11 @@ def attendance():
     )
 
 
+
 @app.route("/attendance/mark", methods=["POST"])
-@admin_required
+@roles_required("admin", "hr")
 def mark_attendance():
+
     employee_id_text = request.form.get(
         "employee_id", ""
     ).strip()
@@ -937,9 +1503,11 @@ def mark_attendance():
 # EMPLOYEE LEAVE MANAGEMENT ROUTES
 # ============================================================
 
+
 @app.route("/leaves", methods=["GET"])
-@admin_required
+@roles_required("admin", "hr")
 def leave_management():
+
     conn = get_db_connection()
 
     try:
@@ -1080,9 +1648,11 @@ def apply_leave():
 # APPROVE OR REJECT EMPLOYEE LEAVE
 # ============================================================
 
+
 @app.route("/leaves/<int:leave_id>/status", methods=["POST"])
-@admin_required
+@roles_required("admin", "hr")
 def update_leave_status(leave_id):
+
     new_status = request.form.get("status", "").strip()
 
     if new_status not in {"Approved", "Rejected"}:
@@ -1371,6 +1941,471 @@ def download_payslip(payroll_id):
     response.headers["Cache-Control"] = "private, no-store"
     response.headers["X-Content-Type-Options"] = "nosniff"
     return response
+
+
+# ============================================================
+# EMPLOYEE SELF-SERVICE - MY PAYSLIPS
+# ============================================================
+
+@app.route("/employee/payslips", methods=["GET"])
+@employee_required
+def employee_my_payslips():
+
+    employee = g.current_employee
+
+    conn = get_db_connection()
+
+    try:
+        payroll_records = conn.execute(
+            """
+            SELECT id, payroll_month,
+                   basic_salary, hra,
+                   allowances, deductions,
+                   net_salary, payment_status,
+                   created_at
+            FROM payroll_records
+            WHERE employee_id = ?
+            ORDER BY payroll_month DESC, id DESC
+            """,
+            (employee["id"],)
+        ).fetchall()
+
+    finally:
+        conn.close()
+
+    stats = {
+        "total": len(payroll_records),
+
+        "paid": sum(
+            record["payment_status"] == "Paid"
+            for record in payroll_records
+        ),
+
+        "pending": sum(
+            record["payment_status"] == "Pending"
+            for record in payroll_records
+        )
+    }
+
+    response = Response(
+        render_template(
+            "employee_my_payslips.html",
+            employee=employee,
+            payroll_records=payroll_records,
+            stats=stats
+        )
+    )
+
+    response.headers["Cache-Control"] = "private, no-store"
+
+    return response
+
+# ============================================================
+# EMPLOYEE SELF-SERVICE - DOWNLOAD MY PAYSLIP
+# ============================================================
+
+@app.route(
+    "/employee/payslips/<int:payroll_id>/download",
+    methods=["GET"]
+)
+@employee_required
+def employee_download_payslip(payroll_id):
+
+    employee = g.current_employee
+
+    conn = get_db_connection()
+
+    try:
+        record = conn.execute(
+            """
+            SELECT p.id, p.payroll_month,
+                   p.basic_salary, p.hra,
+                   p.allowances, p.deductions,
+                   p.net_salary, p.payment_status,
+                   e.name AS employee_name
+            FROM payroll_records AS p
+            JOIN employees AS e
+                ON e.id = p.employee_id
+            WHERE p.id = ?
+              AND p.employee_id = ?
+              AND p.payment_status = 'Paid'
+            """,
+            (payroll_id, employee["id"])
+        ).fetchone()
+
+    finally:
+        conn.close()
+
+    if record is None:
+        return "Payslip not found or unavailable.", 404
+
+    payroll = dict(record)
+
+    payroll["gross_salary"] = sum(
+        (
+            Decimal(str(payroll[field]))
+            for field in (
+                "basic_salary",
+                "hra",
+                "allowances"
+            )
+        ),
+        Decimal("0.00")
+    )
+
+    pdf = generate_payslip_pdf(payroll)
+
+    filename = (
+        f"payslip_{payroll_id}_"
+        f"{payroll['payroll_month']}.pdf"
+    )
+
+    response = send_file(
+        pdf,
+        mimetype="application/pdf",
+        as_attachment=True,
+        download_name=filename
+    )
+
+    response.headers["Cache-Control"] = "private, no-store"
+
+    response.headers["X-Content-Type-Options"] = "nosniff"
+
+    return response
+
+
+# ==========================================
+# ADMIN USER ACCOUNT MANAGEMENT
+# ==========================================
+
+@app.route("/admin/users")
+@admin_required
+def user_management():
+
+    conn = get_db_connection()
+
+    try:
+        accounts = conn.execute("""
+            SELECT a.id, a.username, a.role,
+                   a.employee_id, a.is_active,
+                   e.name AS employee_name
+            FROM admins a
+            LEFT JOIN employees e
+                ON a.employee_id = e.id
+            ORDER BY a.id
+        """).fetchall()
+
+        available_employees = conn.execute("""
+            SELECT e.id, e.name, e.department
+            FROM employees e
+            WHERE NOT EXISTS (
+                SELECT 1
+                FROM admins a
+                WHERE a.employee_id = e.id
+            )
+            ORDER BY e.name
+        """).fetchall()
+
+    finally:
+        conn.close()
+
+    stats = {
+        "total": len(accounts),
+        "admin": sum(
+            a["role"] == "admin" for a in accounts
+        ),
+        "hr": sum(
+            a["role"] == "hr" for a in accounts
+        ),
+        "employee": sum(
+            a["role"] == "employee" for a in accounts
+        ),
+        "active": sum(
+            a["is_active"] == 1 for a in accounts
+        ),
+        "inactive": sum(
+            a["is_active"] == 0 for a in accounts
+        )
+    }
+
+    return render_template(
+        "user_management.html",
+        accounts=accounts,
+        available_employees=available_employees,
+        stats=stats
+    )
+
+
+# CREATE USER ACCOUNT
+
+@app.route("/admin/users/create", methods=["POST"])
+@admin_required
+def create_user_account():
+
+    import re
+
+    username = request.form.get(
+        "username", ""
+    ).strip()
+
+    password = request.form.get("password", "")
+
+    role = request.form.get("role", "").strip()
+
+    employee_id = request.form.get(
+        "employee_id", ""
+    ).strip()
+
+    if not re.fullmatch(
+        r"[A-Za-z0-9_.-]{3,50}", username
+    ):
+        flash(
+            "Username must contain 3-50 valid characters.",
+            "error"
+        )
+        return redirect(url_for("user_management"))
+
+    if not 12 <= len(password) <= 128:
+        flash(
+            "Password must contain 12-128 characters.",
+            "error"
+        )
+        return redirect(url_for("user_management"))
+
+    if role not in ("hr", "employee"):
+        flash("Invalid account role.", "error")
+        return redirect(url_for("user_management"))
+
+    if role == "employee":
+
+        try:
+            employee_id = int(employee_id)
+
+            if not 0 < employee_id <= 9223372036854775807:
+                raise ValueError
+
+        except ValueError:
+            flash(
+                "Select a valid employee record.",
+                "error"
+            )
+            return redirect(url_for("user_management"))
+
+    else:
+        employee_id = None
+
+    conn = get_db_connection()
+
+    try:
+
+        existing = conn.execute("""
+            SELECT id FROM admins
+            WHERE username = ?
+        """, (username,)).fetchone()
+
+        if existing:
+            flash("Username already exists.", "error")
+            return redirect(url_for("user_management"))
+
+        if role == "employee":
+
+            employee = conn.execute("""
+                SELECT id FROM employees
+                WHERE id = ?
+            """, (employee_id,)).fetchone()
+
+            if employee is None:
+                flash("Employee not found.", "error")
+                return redirect(url_for("user_management"))
+
+            linked = conn.execute("""
+                SELECT id FROM admins
+                WHERE employee_id = ?
+            """, (employee_id,)).fetchone()
+
+            if linked:
+                flash(
+                    "Employee already has an account.",
+                    "error"
+                )
+                return redirect(url_for("user_management"))
+
+        conn.execute("""
+            INSERT INTO admins (
+                username,
+                password_hash,
+                role,
+                employee_id,
+                is_active,
+                session_version
+            )
+            VALUES (?, ?, ?, ?, 1, 1)
+        """, (
+            username,
+            generate_password_hash(password),
+            role,
+            employee_id
+        ))
+
+        conn.commit()
+
+        flash(
+            "User account created successfully.",
+            "success"
+        )
+
+    except Exception:
+        conn.rollback()
+        app.logger.warning("User account creation failed.")
+        flash("Unable to create user account.", "error")
+
+    finally:
+        conn.close()
+
+    return redirect(url_for("user_management"))
+
+
+# RESET USER PASSWORD
+
+@app.route(
+    "/admin/users/<int:account_id>/reset-password",
+    methods=["POST"]
+)
+@admin_required
+def reset_user_password(account_id):
+
+    password = request.form.get("password", "")
+
+    confirm_password = request.form.get(
+        "confirm_password", ""
+    )
+
+    if not 12 <= len(password) <= 128:
+        flash(
+            "Password must contain 12-128 characters.",
+            "error"
+        )
+        return redirect(url_for("user_management"))
+
+    if password != confirm_password:
+        flash("Passwords do not match.", "error")
+        return redirect(url_for("user_management"))
+
+    conn = get_db_connection()
+
+    try:
+
+        cursor = conn.execute("""
+            UPDATE admins
+            SET password_hash = ?,
+                session_version = session_version + 1
+            WHERE id = ?
+              AND role IN ('hr', 'employee')
+        """, (
+            generate_password_hash(password),
+            account_id
+        ))
+
+        if cursor.rowcount != 1:
+
+            conn.rollback()
+
+            flash(
+                "Account not found or protected.",
+                "error"
+            )
+
+        else:
+
+            conn.commit()
+
+            flash(
+                "Password reset successfully. "
+                "Previous sessions revoked.",
+                "success"
+            )
+
+    except Exception:
+        conn.rollback()
+        app.logger.warning("Password reset failed.")
+        flash("Unable to reset password.", "error")
+
+    finally:
+        conn.close()
+
+    return redirect(url_for("user_management"))
+
+
+# DEACTIVATE OR REACTIVATE USER
+
+@app.route(
+    "/admin/users/<int:account_id>/status",
+    methods=["POST"]
+)
+@admin_required
+def update_user_account_status(account_id):
+
+    status = request.form.get("status", "")
+
+    if status not in ("0", "1"):
+        flash("Invalid account status.", "error")
+        return redirect(url_for("user_management"))
+
+    is_active = int(status)
+
+    conn = get_db_connection()
+
+    try:
+
+        cursor = conn.execute("""
+            UPDATE admins
+            SET is_active = ?,
+                session_version = session_version + 1
+            WHERE id = ?
+              AND role IN ('hr', 'employee')
+              AND is_active <> ?
+        """, (
+            is_active,
+            account_id,
+            is_active
+        ))
+
+        if cursor.rowcount != 1:
+
+            conn.rollback()
+
+            flash(
+                "Account not found, protected, "
+                "or already in the requested status.",
+                "error"
+            )
+
+        else:
+
+            conn.commit()
+
+            if is_active == 1:
+                flash(
+                    "Account reactivated successfully.",
+                    "success"
+                )
+            else:
+                flash(
+                    "Account deactivated successfully. "
+                    "Previous sessions revoked.",
+                    "success"
+                )
+
+    except Exception:
+        conn.rollback()
+        app.logger.warning("Account status update failed.")
+        flash("Unable to update account status.", "error")
+
+    finally:
+        conn.close()
+
+    return redirect(url_for("user_management"))
+
 
 
 # ============================================================

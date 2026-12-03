@@ -132,7 +132,11 @@
 
         <button type="submit">Update Employee</button>
 
-        <a href="{{ url_for('home') }}" class="back">Cancel</a>
+
+<a href="{{ url_for('hr_employees' if g.current_account['role'] == 'hr' else 'home') }}" class="back">
+    Cancel
+</a>
+
 
     </form>
 

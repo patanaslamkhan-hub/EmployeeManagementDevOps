@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0">
+
+    <title>My Profile | Employee Management System</title>
+
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: Arial, sans-serif;
+            background: #f0fdf4;
+            color: #1f2937;
+            min-height: 100vh;
+        }
+
+        header {
+            background: #14532d;
+            color: white;
+            padding: 20px 5%;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 15px;
+        }
+
+        header h2 {
+            font-size: 22px;
+        }
+
+        .logout-btn {
+            background: #dc2626;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: bold;
+        }
+
+        .logout-btn:hover {
+            background: #b91c1c;
+        }
+
+        .container {
+            max-width: 1000px;
+            margin: 40px auto;
+            padding: 0 20px;
+        }
+
+        .page-heading {
+            margin-bottom: 25px;
+        }
+
+        .page-heading h1 {
+            color: #14532d;
+            margin-bottom: 10px;
+        }
+
+        .page-heading p {
+            color: #64748b;
+            line-height: 1.6;
+        }
+
+        .profile-card {
+            background: white;
+            border-radius: 14px;
+            overflow: hidden;
+            box-shadow: 0 5px 20px rgba(0, 0, 0, 0.08);
+        }
+
+        .profile-header {
+            background: linear-gradient(
+                135deg, #14532d, #16a34a
+            );
+            color: white;
+            text-align: center;
+            padding: 35px 20px;
+        }
+
+        .avatar {
+            width: 90px;
+            height: 90px;
+            margin: 0 auto 18px;
+            border-radius: 50%;
+            background: white;
+            color: #15803d;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 36px;
+            font-weight: bold;
+        }
+
+        .profile-header h2 {
+            margin-bottom: 8px;
+        }
+
+        .profile-header p {
+            color: #dcfce7;
+        }
+
+        .profile-details {
+            padding: 30px;
+        }
+
+        .profile-details h3 {
+            color: #14532d;
+            margin-bottom: 22px;
+        }
+
+        .details-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 20px;
+        }
+
+        .detail-item {
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            padding: 18px;
+            overflow-wrap: anywhere;
+        }
+
+        .detail-label {
+            display: block;
+            color: #64748b;
+            font-size: 13px;
+            margin-bottom: 8px;
+            font-weight: bold;
+        }
+
+        .detail-value {
+            font-size: 16px;
+            font-weight: 600;
+            color: #1f2937;
+        }
+
+        .notice {
+            background: #f0fdf4;
+            border-left: 4px solid #16a34a;
+            padding: 16px;
+            margin-top: 25px;
+            border-radius: 6px;
+            color: #166534;
+            line-height: 1.6;
+            font-size: 14px;
+        }
+
+        .actions {
+            margin-top: 25px;
+        }
+
+        .back-btn {
+            display: inline-block;
+            background: #15803d;
+            color: white;
+            padding: 12px 20px;
+            border-radius: 7px;
+            text-decoration: none;
+            font-weight: bold;
+        }
+
+        .back-btn:hover {
+            background: #14532d;
+        }
+
+        footer {
+            text-align: center;
+            padding: 25px;
+            color: #64748b;
+            font-size: 13px;
+        }
+
+        @media (max-width: 600px) {
+            .details-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .profile-details {
+                padding: 20px;
+            }
+
+            header h2 {
+                font-size: 18px;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+    <header>
+        <h2>Employee Management System</h2>
+
+        <form action="{{ url_for('logout') }}" method="POST">
+            <input type="hidden"
+                   name="csrf_token"
+                   value="{{ csrf_token() }}">
+
+            <button type="submit" class="logout-btn">
+                Logout
+            </button>
+        </form>
+    </header>
+
+    <main class="container">
+
+        <div class="page-heading">
+            <h1>My Profile</h1>
+            <p>View your personal and professional information.</p>
+        </div>
+
+        <section class="profile-card">
+
+            <div class="profile-header">
+
+                <div class="avatar">
+                    {{ (employee['name'] or 'E')[0] | upper }}
+                </div>
+
+                <h2>{{ employee['name'] }}</h2>
+
+                <p>
+                    {{ employee['designation'] or 'Employee' }}
+                </p>
+
+            </div>
+
+            <div class="profile-details">
+
+                <h3>Employee Information</h3>
+
+                <div class="details-grid">
+
+                    <div class="detail-item">
+                        <span class="detail-label">Employee ID</span>
+                        <span class="detail-value">
+                            {{ employee['id'] }}
+                        </span>
+                    </div>
+
+                    <div class="detail-item">
+                        <span class="detail-label">Full Name</span>
+                        <span class="detail-value">
+                            {{ employee['name'] }}
+                        </span>
+                    </div>
+
+                    <div class="detail-item">
+                        <span class="detail-label">Department</span>
+                        <span class="detail-value">
+                            {{ employee['department'] }}
+                        </span>
+                    </div>
+
+                    <div class="detail-item">
+                        <span class="detail-label">Designation</span>
+                        <span class="detail-value">
+                            {{ employee['designation'] or 'Not provided' }}
+                        </span>
+                    </div>
+
+                    <div class="detail-item">
+                        <span class="detail-label">Email Address</span>
+                        <span class="detail-value">
+                            {{ employee['email'] or 'Not provided' }}
+                        </span>
+                    </div>
+
+                    <div class="detail-item">
+                        <span class="detail-label">Phone Number</span>
+                        <span class="detail-value">
+                            {{ employee['phone'] or 'Not provided' }}
+                        </span>
+                    </div>
+
+                </div>
+
+                <div class="notice">
+                    <strong>Profile Information:</strong>
+                    Your profile is read-only. Please contact
+                    your HR department or administrator if
+                    any information needs to be updated.
+                </div>
+
+                <div class="actions">
+                    <a href="{{ url_for('employee_dashboard') }}"
+                       class="back-btn">
+                        Back to Dashboard
+                    </a>
+                </div>
+
+            </div>
+
+        </section>
+
+    </main>
+
+    <footer>
+        Employee Management System | Employee Self-Service Portal
+    </footer>
+
+</body>
+</html>

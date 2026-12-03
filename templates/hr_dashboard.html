@@ -1,0 +1,228 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>HR Dashboard | Employee Management System</title>
+
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            font-family: Arial, sans-serif;
+            background: #f1f5f9;
+            color: #1e293b;
+        }
+
+        header {
+            background: #0f172a;
+            color: white;
+            padding: 20px 5%;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 15px;
+        }
+
+        header h2 {
+            margin: 0;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 35px auto;
+            padding: 20px;
+        }
+
+        .welcome {
+            background: linear-gradient(135deg, #2563eb, #1e40af);
+            color: white;
+            padding: 30px;
+            border-radius: 14px;
+            margin-bottom: 30px;
+        }
+
+        .welcome h1 {
+            margin-top: 0;
+        }
+
+        .badge {
+            display: inline-block;
+            background: #dbeafe;
+            color: #1e40af;
+            padding: 7px 14px;
+            border-radius: 20px;
+            font-size: 13px;
+            font-weight: bold;
+        }
+
+        .dashboard-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+            gap: 22px;
+        }
+
+        .card {
+            background: white;
+            padding: 25px;
+            border-radius: 12px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.07);
+            border-top: 4px solid #2563eb;
+        }
+
+        .card h2 {
+            font-size: 20px;
+            margin-top: 0;
+        }
+
+        .card p {
+            color: #64748b;
+            line-height: 1.6;
+        }
+
+        .pending {
+            display: inline-block;
+            padding: 8px 12px;
+            background: #fef3c7;
+            color: #92400e;
+            border-radius: 6px;
+            font-size: 13px;
+        }
+
+.manage-btn {
+    display: inline-block;
+    padding: 10px 16px;
+    background: #2563eb;
+    color: white;
+    border-radius: 6px;
+    font-size: 14px;
+    font-weight: bold;
+    text-decoration: none;
+    transition: background 0.2s;
+}
+
+.manage-btn:hover {
+    background: #1e40af;
+}
+
+
+        .logout-btn {
+            background: #dc2626;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: bold;
+        }
+
+        .logout-btn:hover {
+            background: #b91c1c;
+        }
+
+        .notice {
+            margin-top: 30px;
+            background: #eff6ff;
+            border-left: 4px solid #2563eb;
+            padding: 18px;
+            border-radius: 6px;
+        }
+
+        footer {
+            text-align: center;
+            color: #64748b;
+            padding: 25px;
+            font-size: 14px;
+        }
+    </style>
+</head>
+
+<body>
+
+    <header>
+        <h2>Employee Management System</h2>
+
+        <form action="{{ url_for('logout') }}" method="POST">
+            <input type="hidden"
+                   name="csrf_token"
+                   value="{{ csrf_token() }}">
+
+            <button type="submit" class="logout-btn">
+                Logout
+            </button>
+        </form>
+    </header>
+
+    <main class="container">
+
+        <section class="welcome">
+            <h1>Welcome, {{ username }}</h1>
+            <p>Human Resources Management Dashboard</p>
+            <span class="badge">HR Access</span>
+        </section>
+
+        <div class="dashboard-grid">
+
+
+<section class="card">
+    <h2>Employee Management</h2>
+    <p>
+        View employee profiles, add employees
+        and update employee information.
+    </p>
+
+    <a href="{{ url_for('hr_employees') }}"
+       class="manage-btn">
+        Manage Employees
+    </a>
+</section>
+
+
+            <section class="card">
+                <h2>Attendance Management</h2>
+                <p>
+                    Monitor employee attendance and
+                    maintain daily attendance records.
+                </p>
+
+<a href="{{ url_for('attendance') }}" class="manage-btn">
+    Manage Attendance
+</a>
+
+            </section>
+
+            <section class="card">
+                <h2>Leave Management</h2>
+                <p>
+                    Review employee leave requests
+                    and approve or reject applications.
+                </p>
+
+<a href="{{ url_for('leave_management') }}" class="manage-btn">
+    Manage Leaves
+</a>
+
+            </section>
+
+        </div>
+
+        <div class="notice">
+            <strong>Access Information:</strong>
+            Your HR account has restricted permissions.
+            Payroll, employee deletion and user account
+            administration are reserved for administrators.
+        </div>
+
+    </main>
+
+    <footer>
+        Employee Management System | HR Portal
+    </footer>
+
+</body>
+</html>

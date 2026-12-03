@@ -1,0 +1,516 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>My Leave Requests | Employee Management System</title>
+
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            font-family: Arial, sans-serif;
+            background: #f0fdf4;
+            color: #1f2937;
+        }
+
+        header {
+            background: #14532d;
+            color: white;
+            padding: 20px 5%;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 15px;
+        }
+
+        header h2 {
+            margin: 0;
+            font-size: 21px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 30px auto;
+            padding: 0 20px;
+        }
+
+        h1 {
+            color: #166534;
+            margin-bottom: 10px;
+        }
+
+        .subtitle {
+            color: #64748b;
+            margin-bottom: 25px;
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 18px;
+            margin-bottom: 25px;
+        }
+
+        .stat-card {
+            background: white;
+            padding: 22px;
+            border-radius: 12px;
+            box-shadow: 0 3px 12px rgba(0, 0, 0, 0.07);
+            border-left: 5px solid #2563eb;
+        }
+
+        .stat-card h3 {
+            margin: 0 0 12px;
+            font-size: 15px;
+            color: #64748b;
+        }
+
+        .stat-card p {
+            margin: 0;
+            font-size: 30px;
+            font-weight: bold;
+        }
+
+        .stat-pending {
+            border-left-color: #d97706;
+        }
+
+        .stat-approved {
+            border-left-color: #16a34a;
+        }
+
+        .stat-rejected {
+            border-left-color: #dc2626;
+        }
+
+        .panel {
+            background: white;
+            padding: 25px;
+            border-radius: 12px;
+            margin-bottom: 25px;
+            box-shadow: 0 3px 12px rgba(0, 0, 0, 0.07);
+        }
+
+        .panel h2 {
+            color: #166534;
+            margin-top: 0;
+        }
+
+        .form-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 20px;
+        }
+
+        .form-group {
+            margin-bottom: 18px;
+        }
+
+        label {
+            display: block;
+            font-weight: bold;
+            margin-bottom: 8px;
+        }
+
+        input,
+        select,
+        textarea {
+            width: 100%;
+            padding: 12px;
+            border: 1px solid #cbd5e1;
+            border-radius: 7px;
+            font-family: inherit;
+            font-size: 14px;
+        }
+
+        input:focus,
+        select:focus,
+        textarea:focus {
+            outline: 2px solid #86efac;
+            border-color: #16a34a;
+        }
+
+        textarea {
+            min-height: 100px;
+            resize: vertical;
+        }
+
+        .help-text {
+            color: #64748b;
+            font-size: 13px;
+            margin-top: 6px;
+        }
+
+        .btn {
+            display: inline-block;
+            padding: 12px 20px;
+            border: none;
+            border-radius: 7px;
+            text-decoration: none;
+            font-size: 14px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+
+        .btn-primary {
+            background: #15803d;
+            color: white;
+        }
+
+        .btn-primary:hover {
+            background: #166534;
+        }
+
+        .btn-secondary {
+            background: #475569;
+            color: white;
+        }
+
+        .btn-logout {
+            background: #dc2626;
+            color: white;
+        }
+
+        .table-wrapper {
+            overflow-x: auto;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        th,
+        td {
+            padding: 14px;
+            text-align: left;
+            border-bottom: 1px solid #e2e8f0;
+            overflow-wrap: anywhere;
+        }
+
+        th {
+            background: #dcfce7;
+            color: #166534;
+        }
+
+        tbody tr:hover {
+            background: #f8fafc;
+        }
+
+        .status {
+            display: inline-block;
+            padding: 6px 12px;
+            border-radius: 20px;
+            font-size: 13px;
+            font-weight: bold;
+        }
+
+        .pending {
+            background: #fef3c7;
+            color: #92400e;
+        }
+
+        .approved {
+            background: #dcfce7;
+            color: #166534;
+        }
+
+        .rejected {
+            background: #fee2e2;
+            color: #991b1b;
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 30px;
+            color: #64748b;
+        }
+
+        .notice {
+            background: #dcfce7;
+            border-left: 5px solid #16a34a;
+            padding: 16px;
+            border-radius: 7px;
+            margin-bottom: 25px;
+            color: #166534;
+        }
+
+        .flash {
+            padding: 15px;
+            margin-bottom: 20px;
+            border-radius: 7px;
+        }
+
+        .flash.success {
+            background: #dcfce7;
+            color: #166534;
+        }
+
+        .flash.error {
+            background: #fee2e2;
+            color: #991b1b;
+        }
+
+        @media (max-width: 768px) {
+            .stats-grid {
+                grid-template-columns: repeat(2, 1fr);
+            }
+
+            .form-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .panel {
+                padding: 18px;
+            }
+        }
+
+        @media (max-width: 480px) {
+            .stats-grid {
+                grid-template-columns: 1fr;
+            }
+
+            header h2 {
+                font-size: 18px;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+    <header>
+        <h2>Employee Management System</h2>
+
+        <form action="{{ url_for('logout') }}" method="POST">
+            <input
+                type="hidden"
+                name="csrf_token"
+                value="{{ csrf_token() }}"
+            >
+
+            <button type="submit" class="btn btn-logout">
+                Logout
+            </button>
+        </form>
+    </header>
+
+    <main class="container">
+
+        <h1>My Leave Requests</h1>
+
+        <p class="subtitle">
+            Welcome, {{ employee['name'] }}.
+            Apply for leave and track your application status.
+        </p>
+
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                {% for category, message in messages %}
+                    <div class="flash {{ category }}" role="status">
+                        {{ message }}
+                    </div>
+                {% endfor %}
+            {% endif %}
+        {% endwith %}
+
+        <section class="stats-grid">
+
+            <div class="stat-card">
+                <h3>Total Requests</h3>
+                <p>{{ stats['total'] }}</p>
+            </div>
+
+            <div class="stat-card stat-pending">
+                <h3>Pending</h3>
+                <p>{{ stats['pending'] }}</p>
+            </div>
+
+            <div class="stat-card stat-approved">
+                <h3>Approved</h3>
+                <p>{{ stats['approved'] }}</p>
+            </div>
+
+            <div class="stat-card stat-rejected">
+                <h3>Rejected</h3>
+                <p>{{ stats['rejected'] }}</p>
+            </div>
+
+        </section>
+
+        <section class="panel">
+
+            <h2>Apply for Leave</h2>
+
+            <form
+                action="{{ url_for('employee_apply_leave') }}"
+                method="POST"
+            >
+
+                <input
+                    type="hidden"
+                    name="csrf_token"
+                    value="{{ csrf_token() }}"
+                >
+
+                <div class="form-group">
+
+                    <label for="leave_type">Leave Type</label>
+
+                    <select
+                        id="leave_type"
+                        name="leave_type"
+                        required
+                    >
+                        <option value="">Select Leave Type</option>
+                        <option value="Sick">Sick Leave</option>
+                        <option value="Casual">Casual Leave</option>
+                        <option value="Earned">Earned Leave</option>
+                    </select>
+
+                </div>
+
+                <div class="form-grid">
+
+                    <div class="form-group">
+
+                        <label for="start_date">Start Date</label>
+
+                        <input
+                            type="date"
+                            id="start_date"
+                            name="start_date"
+                            required
+                        >
+
+                    </div>
+
+                    <div class="form-group">
+
+                        <label for="end_date">End Date</label>
+
+                        <input
+                            type="date"
+                            id="end_date"
+                            name="end_date"
+                            required
+                        >
+
+                    </div>
+
+                </div>
+
+                <div class="form-group">
+
+                    <label for="reason">Reason for Leave</label>
+
+                    <textarea
+                        id="reason"
+                        name="reason"
+                        maxlength="500"
+                        placeholder="Enter your reason for leave..."
+                        required
+                    ></textarea>
+
+                    <p class="help-text">
+                        Maximum 500 characters.
+                    </p>
+
+                </div>
+
+                <button type="submit" class="btn btn-primary">
+                    Submit Leave Request
+                </button>
+
+            </form>
+
+        </section>
+
+        <section class="panel">
+
+            <h2>My Leave History</h2>
+
+            {% if leave_requests %}
+
+                <div class="table-wrapper">
+
+                    <table>
+
+                        <thead>
+                            <tr>
+                                <th>Request ID</th>
+                                <th>Leave Type</th>
+                                <th>Start Date</th>
+                                <th>End Date</th>
+                                <th>Reason</th>
+                                <th>Status</th>
+                                <th>Submitted On</th>
+                            </tr>
+                        </thead>
+
+                        <tbody>
+
+                            {% for leave in leave_requests %}
+
+                                <tr>
+                                    <td>{{ leave['id'] }}</td>
+
+                                    <td>{{ leave['leave_type'] }}</td>
+
+                                    <td>{{ leave['start_date'] }}</td>
+
+                                    <td>{{ leave['end_date'] }}</td>
+
+                                    <td>{{ leave['reason'] or '—' }}</td>
+
+                                    <td>
+                                        <span class="status {{ leave['status'] | lower }}">
+                                            {{ leave['status'] }}
+                                        </span>
+                                    </td>
+
+                                    <td>{{ leave['created_at'] }}</td>
+                                </tr>
+
+                            {% endfor %}
+
+                        </tbody>
+
+                    </table>
+
+                </div>
+
+            {% else %}
+
+                <div class="empty-state">
+                    No leave requests found.
+                </div>
+
+            {% endif %}
+
+        </section>
+
+        <div class="notice">
+            Only your personal leave requests are visible.
+            Leave approval and rejection are managed by authorized
+            Admin and HR accounts.
+        </div>
+
+        <a
+            href="{{ url_for('employee_dashboard') }}"
+            class="btn btn-secondary"
+        >
+            Back to Dashboard
+        </a>
+
+    </main>
+
+</body>
+</html>

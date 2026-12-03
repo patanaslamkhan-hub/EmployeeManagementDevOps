@@ -22,6 +22,7 @@ def test_admin_session_expires_after_inactivity(tmp_path, monkeypatch):
     # Simulate an administrator session inactive for 31 minutes.
     with client.session_transaction() as session:
         session["admin_id"] = 1
+        session["session_version"] = 1
         session["admin_username"] = app_module.admin_username
         session["last_activity"] = (
             datetime.now(timezone.utc) - timedelta(minutes=31)

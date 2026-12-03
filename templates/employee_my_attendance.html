@@ -1,0 +1,450 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0">
+
+    <title>My Attendance | Employee Management System</title>
+
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: Arial, sans-serif;
+            background: #f0fdf4;
+            color: #1f2937;
+            min-height: 100vh;
+        }
+
+        header {
+            background: #14532d;
+            color: white;
+            padding: 20px 5%;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 15px;
+        }
+
+        .container {
+            max-width: 1100px;
+            margin: 35px auto;
+            padding: 0 20px;
+        }
+
+        .page-heading {
+            margin-bottom: 25px;
+        }
+
+        .page-heading h1 {
+            color: #14532d;
+            margin-bottom: 10px;
+        }
+
+        .page-heading p {
+            color: #64748b;
+            line-height: 1.6;
+        }
+
+        .filter-card {
+            background: white;
+            padding: 20px;
+            border-radius: 10px;
+            margin-bottom: 25px;
+            box-shadow: 0 3px 12px rgba(0,0,0,0.06);
+        }
+
+        .filter-form {
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 15px;
+        }
+
+        label {
+            font-weight: bold;
+        }
+
+        input[type="month"] {
+            padding: 10px;
+            border: 1px solid #cbd5e1;
+            border-radius: 6px;
+            font-size: 15px;
+        }
+
+        .btn {
+            display: inline-block;
+            background: #15803d;
+            color: white;
+            padding: 11px 20px;
+            border: none;
+            border-radius: 6px;
+            text-decoration: none;
+            cursor: pointer;
+            font-weight: bold;
+        }
+
+        .btn:hover {
+            background: #14532d;
+        }
+
+        .logout-btn {
+            background: #dc2626;
+        }
+
+        .logout-btn:hover {
+            background: #b91c1c;
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 18px;
+            margin-bottom: 30px;
+        }
+
+        .stat-card {
+            background: white;
+            padding: 25px 15px;
+            border-radius: 10px;
+            text-align: center;
+            box-shadow: 0 3px 12px rgba(0,0,0,0.06);
+            border-top: 4px solid #2563eb;
+        }
+
+        .stat-card h3 {
+            font-size: 15px;
+            color: #64748b;
+            margin-bottom: 15px;
+        }
+
+        .stat-card p {
+            font-size: 32px;
+            font-weight: bold;
+            color: #2563eb;
+        }
+
+        .present-card {
+            border-color: #16a34a;
+        }
+
+        .present-card p {
+            color: #16a34a;
+        }
+
+        .absent-card {
+            border-color: #dc2626;
+        }
+
+        .absent-card p {
+            color: #dc2626;
+        }
+
+        .leave-card {
+            border-color: #d97706;
+        }
+
+        .leave-card p {
+            color: #d97706;
+        }
+
+        .history-card {
+            background: white;
+            padding: 25px;
+            border-radius: 12px;
+            box-shadow: 0 3px 12px rgba(0,0,0,0.06);
+        }
+
+        .history-card h2 {
+            color: #14532d;
+            margin-bottom: 20px;
+        }
+
+        .table-wrapper {
+            overflow-x: auto;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        th, td {
+            padding: 15px;
+            text-align: left;
+            border-bottom: 1px solid #e2e8f0;
+            overflow-wrap: anywhere;
+        }
+
+        th {
+            background: #14532d;
+            color: white;
+        }
+
+        tbody tr:hover {
+            background: #f0fdf4;
+        }
+
+        .status {
+            display: inline-block;
+            padding: 6px 12px;
+            border-radius: 20px;
+            font-size: 13px;
+            font-weight: bold;
+        }
+
+        .present {
+            background: #dcfce7;
+            color: #166534;
+        }
+
+        .absent {
+            background: #fee2e2;
+            color: #991b1b;
+        }
+
+        .leave {
+            background: #fef3c7;
+            color: #92400e;
+        }
+
+        .empty-state {
+            padding: 35px;
+            text-align: center;
+            color: #64748b;
+        }
+
+        .notice {
+            background: #dcfce7;
+            color: #166534;
+            border-left: 4px solid #16a34a;
+            padding: 18px;
+            margin-top: 25px;
+            border-radius: 6px;
+            line-height: 1.6;
+        }
+
+        .flash-message {
+            background: #fee2e2;
+            color: #991b1b;
+            padding: 15px;
+            border-radius: 6px;
+            margin-bottom: 20px;
+        }
+
+        .actions {
+            margin-top: 25px;
+        }
+
+        footer {
+            text-align: center;
+            color: #64748b;
+            padding: 25px;
+            font-size: 13px;
+        }
+
+        @media (max-width: 768px) {
+            .stats-grid {
+                grid-template-columns: repeat(2, 1fr);
+            }
+
+            .history-card {
+                padding: 15px;
+            }
+        }
+
+        @media (max-width: 400px) {
+            .stats-grid {
+                grid-template-columns: 1fr;
+            }
+
+            header h2 {
+                font-size: 18px;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+    <header>
+        <h2>Employee Management System</h2>
+
+        <form action="{{ url_for('logout') }}" method="POST">
+
+            <input type="hidden"
+                   name="csrf_token"
+                   value="{{ csrf_token() }}">
+
+            <button type="submit" class="btn logout-btn">
+                Logout
+            </button>
+
+        </form>
+    </header>
+
+    <main class="container">
+
+        <div class="page-heading">
+
+            <h1>My Attendance</h1>
+
+            <p>
+                Welcome, {{ employee['name'] }}.
+                View your personal attendance records.
+            </p>
+
+        </div>
+
+        {% with messages = get_flashed_messages(with_categories=true) %}
+
+            {% for category, message in messages %}
+
+                <div class="flash-message">
+                    {{ message }}
+                </div>
+
+            {% endfor %}
+
+        {% endwith %}
+
+        <section class="filter-card">
+
+            <form class="filter-form"
+                  action="{{ url_for('employee_my_attendance') }}"
+                  method="GET">
+
+                <label for="month">Select Month:</label>
+
+                <input type="month"
+                       id="month"
+                       name="month"
+                       value="{{ selected_month }}"
+                       required>
+
+                <button type="submit" class="btn">
+                    Filter Attendance
+                </button>
+
+            </form>
+
+        </section>
+
+        <section class="stats-grid">
+
+            <div class="stat-card">
+                <h3>Total Records</h3>
+                <p>{{ stats['total'] }}</p>
+            </div>
+
+            <div class="stat-card present-card">
+                <h3>Present</h3>
+                <p>{{ stats['present'] }}</p>
+            </div>
+
+            <div class="stat-card absent-card">
+                <h3>Absent</h3>
+                <p>{{ stats['absent'] }}</p>
+            </div>
+
+            <div class="stat-card leave-card">
+                <h3>Leave</h3>
+                <p>{{ stats['leave'] }}</p>
+            </div>
+
+        </section>
+
+        <section class="history-card">
+
+            <h2>Attendance History</h2>
+
+            {% if attendance_records %}
+
+                <div class="table-wrapper">
+
+                    <table>
+
+                        <thead>
+                            <tr>
+                                <th>Date</th>
+                                <th>Status</th>
+                                <th>Remarks</th>
+                            </tr>
+                        </thead>
+
+                        <tbody>
+
+                            {% for record in attendance_records %}
+
+                                <tr>
+
+                                    <td>
+                                        {{ record['attendance_date'] }}
+                                    </td>
+
+                                    <td>
+                                        <span class="status {{ record['status'] | lower }}">
+                                            {{ record['status'] }}
+                                        </span>
+                                    </td>
+
+                                    <td>
+                                        {{ record['remarks'] or '—' }}
+                                    </td>
+
+                                </tr>
+
+                            {% endfor %}
+
+                        </tbody>
+
+                    </table>
+
+                </div>
+
+            {% else %}
+
+                <div class="empty-state">
+                    No attendance records found for the selected month.
+                </div>
+
+            {% endif %}
+
+        </section>
+
+        <div class="notice">
+
+            <strong>Attendance Information:</strong>
+
+            Your attendance records are read-only.
+            Please contact your HR department or administrator
+            if any attendance information needs correction.
+
+        </div>
+
+        <div class="actions">
+
+            <a href="{{ url_for('employee_dashboard') }}"
+               class="btn">
+
+                Back to Dashboard
+
+            </a>
+
+        </div>
+
+    </main>
+
+    <footer>
+        Employee Management System | Employee Self-Service Portal
+    </footer>
+
+</body>
+</html>
