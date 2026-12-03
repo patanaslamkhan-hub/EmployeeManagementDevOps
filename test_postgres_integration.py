@@ -322,3 +322,83 @@ def test_postgres_account_lifecycle(postgres_app):
 
         finally:
             conn.close()
+
+def test_postgres_legacy_admin_migration(postgres_app):
+
+    from uuid import uuid4
+    from werkzeug.security import generate_password_hash
+
+    username = "legacy_" + uuid4().hex[:12]
+    password_hash = generate_password_hash("LegacyTest@2026!")
+
+    conn = postgres_app.get_db_connection()
+
+    try:
+        conn.execute("""
+            CREATE SCHEMA legacy_migration_test
+        """)
+
+        conn.execute("""
+            SET search_path TO legacy_migration_test
+        """)
+
+        conn.execute("""
+            CREATE TABLE admins (
+                id BIGSERIAL PRIMARY KEY,
+                username TEXT NOT NULL UNIQUE,
+                password_hash TEXT NOT NULL
+            )
+        """)
+
+        original = conn.execute("""
+            INSERT INTO admins (username, password_hash)
+            VALUES (?, ?)
+            RETURNING id
+        """, (username, password_hash)).fetchone()
+
+        conn.commit()
+
+        original_connection = postgres_app.get_db_connection
+
+        def legacy_connection():
+            connection = original_connection()
+            connection.execute(
+                "SET search_path TO legacy_migration_test"
+            )
+            return connection
+
+        from unittest.mock import patch
+
+        with patch.object(
+            postgres_app,
+            "get_db_connection",
+            side_effect=legacy_connection
+        ):
+            postgres_app.init_db()
+            postgres_app.init_db()
+
+        account = conn.execute("""
+            SELECT * FROM admins WHERE username = ?
+        """, (username,)).fetchone()
+
+        assert account["id"] == original["id"]
+        assert account["username"] == username
+        assert account["password_hash"] == password_hash
+        assert account["role"] == "admin"
+        assert account["employee_id"] is None
+        assert account["is_active"] == 1
+        assert account["session_version"] == 1
+
+    finally:
+        conn.rollback()
+
+        try:
+            conn.execute("SET search_path TO public")
+            conn.execute("""
+                DROP SCHEMA IF EXISTS
+                legacy_migration_test CASCADE
+            """)
+            conn.commit()
+
+        finally:
+            conn.close()
