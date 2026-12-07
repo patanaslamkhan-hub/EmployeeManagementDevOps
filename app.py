@@ -16,7 +16,7 @@ from flask import (
     url_for, session, flash, Response, send_file, g
 )
 
-from flask_wtf.csrf import CSRFProtect
+from flask_wtf.csrf import CSRFProtect, CSRFError
 from werkzeug.security import generate_password_hash, check_password_hash
 from werkzeug.middleware.proxy_fix import ProxyFix
 from flask_limiter import Limiter
@@ -93,6 +93,69 @@ def enforce_admin_session_timeout():
 
     session["last_activity"] = now.isoformat()
 csrf = CSRFProtect(app)
+
+
+# ============================================================
+# AUTHENTICATION CACHE CONTROL
+# ============================================================
+
+@app.after_request
+def prevent_authentication_page_caching(response):
+    if request.endpoint in ("login", "logout") or "admin_id" in session:
+
+        # Preserve existing secure cache-control headers.
+        if not (
+            response.cache_control.no_store
+            and response.cache_control.private
+        ):
+            response.headers["Cache-Control"] = (
+                "no-store, no-cache, must-revalidate, "
+                "private, max-age=0"
+            )
+
+        response.headers["Pragma"] = "no-cache"
+        response.headers["Expires"] = "0"
+
+    return response
+
+
+# ============================================================
+# CSRF ERROR HANDLING
+# ============================================================
+
+@app.errorhandler(CSRFError)
+def handle_csrf_error(error):
+    # Log diagnostic information without exposing credentials,
+    # session cookies or CSRF token values.
+    app.logger.warning(
+        "CSRF validation failed: endpoint=%s method=%s reason=%s",
+        request.endpoint,
+        request.method,
+        error.description
+    )
+
+    if request.endpoint == "login":
+        session.clear()
+
+        flash(
+            "Your login session has expired or is invalid. "
+            "Please log in again.",
+            "error"
+        )
+
+        return redirect(url_for("login"), code=303)
+
+    # Reject invalid requests to other protected endpoints.
+    response = Response(
+        "Your security token is invalid or expired. "
+        "Please reopen the page and try again.",
+        status=400,
+        mimetype="text/plain"
+    )
+
+    response.headers["Cache-Control"] = "no-store"
+
+    return response
 # Rate limiting for administrator login
 limiter = Limiter(
     key_func=get_remote_address,
