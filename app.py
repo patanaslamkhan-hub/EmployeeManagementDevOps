@@ -135,6 +135,9 @@ def handle_csrf_error(error):
     )
 
     if request.endpoint == "login":
+        if "admin_id" in session:
+            return redirect(url_for("login"), code=303)
+
         session.clear()
 
         flash(

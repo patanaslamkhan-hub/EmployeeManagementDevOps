@@ -220,3 +220,33 @@ def test_login_after_csrf_recovery(csrf_client):
 
     with csrf_client.session_transaction() as session:
         assert "admin_id" in session
+
+
+
+def test_invalid_login_csrf_preserves_authenticated_session(csrf_client):
+    login_page = csrf_client.get("/login")
+    token = extract_csrf_token(login_page)
+
+    with csrf_client.session_transaction() as sess:
+        assert "admin_id" not in sess
+
+    response = csrf_client.post(
+        "/login",
+        data={
+            "username": app_module.admin_username,
+            "password": app_module.admin_password,
+            "csrf_token": token,
+        },
+    )
+
+    assert response.status_code == 302
+
+    with csrf_client.session_transaction() as sess:
+        original_admin_id = sess["admin_id"]
+
+    response = csrf_client.post("/login")
+
+    assert response.status_code == 303
+
+    with csrf_client.session_transaction() as sess:
+        assert sess["admin_id"] == original_admin_id
